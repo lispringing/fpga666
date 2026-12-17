@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>实测记录 · RVBench</title>
+<meta name="description" content="RVBench 本机实测归档：25 次仿真运行的周期数、LED、数码管、通过条数与毫秒耗时，含失败案例。">
+<meta name="theme-color" content="#06080c">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/style.css?v=1.0.0">
+</head>
+<body>
+
+<header class="site-head">
+  <div class="wrap">
+    <a class="brand" href="index.html">
+      <svg viewBox="0 0 32 32" fill="none" aria-hidden="true">
+        <rect x="9" y="9" width="14" height="14" rx="3" stroke="#35d6f5" stroke-width="1.7"/>
+        <rect x="13.5" y="13.5" width="5" height="5" rx="1" fill="#35d6f5" fill-opacity=".55"/>
+        <path d="M13 9V4.5M19 9V4.5M13 27.5V23M19 27.5V23M9 13H4.5M9 19H4.5M27.5 13H23M27.5 19H23" stroke="#35d6f5" stroke-width="1.4" stroke-linecap="round" opacity=".7"/>
+      </svg>
+      <span>RVBench<small>RISC-V CPU 评测台</small></span>
+    </a>
+    <nav class="nav">
+      <a href="index.html">总览</a>
+      <a href="docs.html">使用手册</a>
+      <a href="analyze.html">日志解析</a>
+      <a href="board.html" class="is-active">实测记录</a>
+    </nav>
+    <a class="head-cta" href="assets/rvbench-tool-v1.0.0.zip" download><i>↓</i>v1.0.0</a>
+  </div>
+</header>
+
+<main>
+  <section class="hero" style="padding-bottom:0">
+    <div class="wrap">
+      <p class="kicker"><span class="n">04</span>实测记录</p>
+      <h1 style="font-size:clamp(28px,3.6vw,42px)">25 次仿真，<span style="color:var(--cyan)">全部留档</span></h1>
+      <p class="lede">
+        数据源是本机 <code>results\summary.csv</code>，包含跑通的和跑飞的。失败案例不删——排查流水线时，
+        这些「卡在第几拍、数码管卡在哪个值」的记录比成功记录更有用。
+      </p>
+    </div>
+  </section>
+
+  <section class="sec" style="border-top:0;padding-top:36px">
+    <div class="wrap">
+
+      <div class="stat-row" id="stats"></div>
+
+      <div class="filter" id="filters">
+        <button class="chip on" data-f="all">全部</button>
+        <button class="chip" data-f="DONE">通过</button>
+        <button class="chip" data-f="TIMEOUT">超时</button>
+        <button class="chip" data-f="NO-RESULT">无结果</button>
+      </div>
+
+      <div class="table-wrap">
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th class="num" style="width:56px">名次</th>
+                <th>时间</th>
+                <th>CPU 目录</th>
+                <th class="num">频率</th>
+                <th>状态</th>
+                <th class="num">周期数</th>
+                <th class="num">通过</th>
+                <th class="num">用时</th>
+                <th class="num">LED</th>
+              </tr>
+            </thead>
+            <tbody id="rows"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="grid g2" style="margin-top:26px;align-items:start">
+        <div class="card">
+          <span class="ico">怎么看这张表</span>
+          <h3>名次只在「通过 + 50 MHz」里排</h3>
+          <p>
+            名次按数码管解出的毫秒升序计算，只统计 <code>DONE</code> 且申报频率 50 MHz 的行。
+            跨频率的毫秒不是同一口径——申报 250 MHz 的 143 ms 和 50 MHz 的 719 ms 没法直接比，
+            要比架构效率请看周期数列（同一份 5 级流水在三个频率下都是 3595 万拍上下，差几十拍来自采样时机）。
+          </p>
+        </div>
+        <div class="card amber">
+          <span class="ico">失败样本</span>
+          <h3>超时也有信息量</h3>
+          <p>
+            超时行里 <code>通过 37</code>、<code>数码管 0x37000000</code> 那一类，说明 37 条指令全过、只是计时那一步卡住；
+            而 <code>通过 0</code>、<code>0x00000000</code> 的，通常是取指就偏了。把这两类分开看，比笼统说「跑挂了」有用得多。
+          </p>
+        </div>
+      </div>
+
+      <div class="card violet" style="margin-top:18px">
+        <span class="ico">关于在线榜单</span>
+        <h3>现在是本地存档，不是线上排行榜</h3>
+        <p>
+          这张表是静态数据（<code>assets/data.js</code>），谁提交都改不了它——因为静态站没有可写的后端。
+          要做成真正的在线榜单，最小改动是接一个 Supabase 表或 Vercel KV：前端解析得到的 JSON 直接 POST，
+          页面再拉列表排序。细节写在 <a href="docs.html#online">手册最后一节</a>。
+        </p>
+      </div>
+
+    </div>
+  </section>
+</main>
+
+<footer class="site-foot">
+  <div class="wrap">
+    <span>RVBench · 基于竞业达数字孪生外壳的 RISC-V CPU 自动评测系统</span>
+    <span>数据截至 <span id="dataTime" class="mono">—</span> · 共 <span id="dataCount" class="mono">—</span> 条</span>
+  </div>
+</footer>
+
+<script src="assets/data.js"></script>
+<script>
+(function () {
+  var runs = (window.RVBENCH_RUNS || []).slice();
+  var filter = 'all';
+
+  function fmt(n) { return n === null || n === undefined ? '—' : Number(n).toLocaleString('en-US'); }
+
+  function badge(r) {
+    if (r.status === 'DONE') return '<span class="badge pass">DONE</span>';
+    if (r.status === 'TIMEOUT') return '<span class="badge fail">TIMEOUT</span>';
+    return '<span class="badge none">NO-RESULT</span>';
+  }
+
+  // 名次：只在「通过 + 申报频率 50 MHz」的行里按毫秒升序（同分同名次）
+  var done = runs.filter(function (r) { return r.status === 'DONE' && r.ms !== null; })
+    .sort(function (a, b) { return a.ms - b.ms; });
+  var uniq = [];
+  done.forEach(function (r) {
+    if (r.mhz !== 50) return;
+    if (uniq.indexOf(r.ms) === -1) uniq.push(r.ms);
+  });
+  uniq.sort(function (a, b) { return a - b; });
+  var rank = {};
+  done.forEach(function (r) {
+    if (r.mhz !== 50) return;
+    rank[r.time + '|' + r.dir] = uniq.indexOf(r.ms) + 1;
+  });
+
+  function stats() {
+    var pass = runs.filter(function (r) { return r.status === 'DONE'; });
+    var base = pass.filter(function (r) { return r.mhz === 50 && r.ms; })
+      .map(function (r) { return r.ms; });
+    var best50 = base.length ? Math.min.apply(null, base) : null;
+    var el = document.getElementById('stats');
+    el.innerHTML =
+      '<div class="stat"><div class="k">总运行次数</div><div class="v">' + runs.length + '</div></div>' +
+      '<div class="stat"><div class="k">通过</div><div class="v">' + pass.length + '<small>/ ' + runs.length + '</small></div></div>' +
+      '<div class="stat"><div class="k">最佳用时 · 50 MHz 口径</div><div class="v">' + (best50 === null ? '—' : best50) + '<small>ms</small></div></div>' +
+      '<div class="stat"><div class="k">最少周期数</div><div class="v">' +
+        fmt(Math.min.apply(null, pass.filter(function (r) { return r.cycles; }).map(function (r) { return r.cycles; }))) +
+        '<small>拍</small></div></div>';
+  }
+
+  function rows() {
+    var list = runs.slice().sort(function (a, b) { return b.time < a.time ? -1 : b.time > a.time ? 1 : 0; });
+    if (filter !== 'all') list = list.filter(function (r) { return r.status === filter; });
+
+    var html = list.map(function (r) {
+      var key = r.time + '|' + r.dir;
+      var rk = rank[key] ? '#' + rank[key] : '—';
+      var cls = r.status === 'DONE' ? '' : ' style="opacity:.82"';
+      return '<tr' + cls + '>' +
+        '<td class="num mono dim">' + rk + '</td>' +
+        '<td class="mono" style="font-size:12.5px">' + r.time + '</td>' +
+        '<td>' + (r.cpu || '—') + '<span class="sub" title="' + (r.dir || '') + '" style="max-width:250px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + (r.dir || '') + '</span></td>' +
+        '<td class="num">' + (r.mhz || '—') + '</td>' +
+        '<td>' + badge(r) + '</td>' +
+        '<td class="num">' + fmt(r.cycles) + '</td>' +
+        '<td class="num">' + (r.pass === null ? '—' : r.pass) + '</td>' +
+        '<td class="num">' + (r.ms === null ? '—' : r.ms + ' ms') + '</td>' +
+        '<td class="num mono dim" style="font-size:12px">' + (r.led || '—') + '</td>' +
+        '</tr>';
+    }).join('');
+
+    document.getElementById('rows').innerHTML = html ||
+      '<tr><td colspan="9" class="dim" style="text-align:center;padding:28px">这个筛选下没有记录</td></tr>';
+  }
+
+  document.getElementById('filters').addEventListener('click', function (e) {
+    var btn = e.target.closest('.chip');
+    if (!btn) return;
+    Array.prototype.forEach.call(this.querySelectorAll('.chip'), function (c) { c.classList.remove('on'); });
+    btn.classList.add('on');
+    filter = btn.getAttribute('data-f');
+    rows();
+  });
+
+  var last = runs[runs.length - 1] || {};
+  document.getElementById('dataTime').textContent = last.time || '—';
+  document.getElementById('dataCount').textContent = String(runs.length);
+
+  stats();
+  rows();
+})();
+</script>
+</body>
+</html>

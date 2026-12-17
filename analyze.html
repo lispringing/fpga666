@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>日志解析 · RVBench</title>
+<meta name="description" content="把 xsim 仿真日志或 summary.csv 拖进浏览器，自动读出 LED 判据、BCD 解码的通过条数与毫秒，并做周期数一致性校验。">
+<meta name="theme-color" content="#06080c">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/style.css?v=1.0.0">
+</head>
+<body>
+
+<header class="site-head">
+  <div class="wrap">
+    <a class="brand" href="index.html">
+      <svg viewBox="0 0 32 32" fill="none" aria-hidden="true">
+        <rect x="9" y="9" width="14" height="14" rx="3" stroke="#35d6f5" stroke-width="1.7"/>
+        <rect x="13.5" y="13.5" width="5" height="5" rx="1" fill="#35d6f5" fill-opacity=".55"/>
+        <path d="M13 9V4.5M19 9V4.5M13 27.5V23M19 27.5V23M9 13H4.5M9 19H4.5M27.5 13H23M27.5 19H23" stroke="#35d6f5" stroke-width="1.4" stroke-linecap="round" opacity=".7"/>
+      </svg>
+      <span>RVBench<small>RISC-V CPU 评测台</small></span>
+    </a>
+    <nav class="nav">
+      <a href="index.html">总览</a>
+      <a href="docs.html">使用手册</a>
+      <a href="analyze.html" class="is-active">日志解析</a>
+      <a href="board.html">实测记录</a>
+    </nav>
+    <a class="head-cta" href="assets/rvbench-tool-v1.0.0.zip" download><i>↓</i>v1.0.0</a>
+  </div>
+</header>
+
+<main>
+  <section class="hero" style="padding-bottom:0">
+    <div class="wrap">
+      <p class="kicker"><span class="n">03</span>日志解析器</p>
+      <h1 style="font-size:clamp(28px,3.6vw,42px)">把跑完的日志<span style="color:var(--cyan)">翻译成人话</span></h1>
+      <p class="lede">
+        支持 <code>run_*.log</code>（xsim 原始日志）、<code>summary.csv</code>（跑分器汇总表），
+        或者直接把控制台那段「CPU 跑分结果」粘贴进来。解析全部在本地完成，文件不会离开这台电脑。
+      </p>
+    </div>
+  </section>
+
+  <section class="sec" style="border-top:0;padding-top:36px">
+    <div class="wrap">
+
+      <div class="drop" id="drop">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5"/>
+          <path d="M4 15v3.5A2.5 2.5 0 0 0 6.5 21h11A2.5 2.5 0 0 0 20 18.5V15"/>
+        </svg>
+        <div class="big">拖入日志文件，或点击选择</div>
+        <div class="hint">.log / .txt / .csv · 可多选 · 可反复追加</div>
+        <input type="file" id="fileInput" multiple accept=".log,.txt,.csv,text/*" hidden>
+      </div>
+
+      <div class="toolbar">
+        <button class="btn btn-primary btn-sm" id="pasteBtn">解析粘贴的内容</button>
+        <button class="btn btn-ghost btn-sm" id="sampleBtn">载入示例</button>
+        <button class="btn btn-ghost btn-sm" id="clearBtn">清空</button>
+        <span class="dim mono" id="statusLine" style="font-size:12px"></span>
+      </div>
+
+      <details class="faq" style="margin-top:16px">
+        <summary>也可以直接粘贴文本</summary>
+        <div style="padding-bottom:16px">
+          <textarea id="pasteArea" placeholder="把控制台里的结果整段贴进来，例如：
+============================================================
+ CPU 跑分结果
+============================================================
+ 状态      : 正常结束（CPU 输出了结果）
+ 周期数    : 30,760,587
+ LED       : 0x01221C08
+ 数码管    : 0x37000615
+ 通过条数  : 37
+ 用时      : 615 ms  =  0.615 秒
+ 仿真频率  : 50 MHz"></textarea>
+        </div>
+      </details>
+
+      <div id="results" style="margin-top:28px"></div>
+
+      <div id="compare" style="margin-top:30px"></div>
+
+    </div>
+  </section>
+</main>
+
+<footer class="site-foot">
+  <div class="wrap">
+    <span>RVBench · 基于竞业达数字孪生外壳的 RISC-V CPU 自动评测系统</span>
+    <span>解析结果仅供参考，最终成绩以 <code>results\summary.csv</code> 为准</span>
+  </div>
+</footer>
+
+<div class="toast" id="toast"></div>
+
+<script src="assets/parser.js"></script>
+<script src="assets/analyze.js"></script>
+</body>
+</html>

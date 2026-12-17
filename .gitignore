@@ -1,0 +1,8 @@
+# Vercel
+.vercel
+
+# 本地临时
+*.log
+.DS_Store
+Thumbs.db
+node_modules

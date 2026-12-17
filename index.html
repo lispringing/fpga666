@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RVBench · RISC-V CPU 自动评测台</title>
+<meta name="description" content="面向集创赛 RV32I 的数字孪生 CPU 跑分器：本机 Vivado 仿真出分，网站负责分发、日志解析与成绩归档。">
+<meta name="theme-color" content="#06080c">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/style.css?v=1.0.0">
+</head>
+<body>
+
+<header class="site-head">
+  <div class="wrap">
+    <a class="brand" href="index.html">
+      <svg viewBox="0 0 32 32" fill="none" aria-hidden="true">
+        <rect x="9" y="9" width="14" height="14" rx="3" stroke="#35d6f5" stroke-width="1.7"/>
+        <rect x="13.5" y="13.5" width="5" height="5" rx="1" fill="#35d6f5" fill-opacity=".55"/>
+        <path d="M13 9V4.5M19 9V4.5M13 27.5V23M19 27.5V23M9 13H4.5M9 19H4.5M27.5 13H23M27.5 19H23" stroke="#35d6f5" stroke-width="1.4" stroke-linecap="round" opacity=".7"/>
+      </svg>
+      <span>RVBench<small>RISC-V CPU 评测台</small></span>
+    </a>
+    <nav class="nav">
+      <a href="index.html" class="is-active">总览</a>
+      <a href="docs.html">使用手册</a>
+      <a href="analyze.html">日志解析</a>
+      <a href="board.html">实测记录</a>
+    </nav>
+    <a class="head-cta" href="assets/rvbench-tool-v1.0.0.zip" download><i>↓</i>v1.0.0</a>
+  </div>
+</header>
+
+<main>
+
+  <!-- ================= Hero ================= -->
+  <section class="hero">
+    <div class="wrap hero-grid">
+      <div>
+        <div class="tag-row">
+          <span class="tag live">集创赛 2026.04 · 数字孪生赛道</span>
+          <span class="tag">RV32I</span>
+          <span class="tag">Vivado xsim</span>
+        </div>
+        <h1>给别人的 CPU<br><span class="accent">跑一次分</span></h1>
+        <p class="lede">
+          喂进 <b>IROM 的 COE</b>、<b>DRAM 的 COE</b> 和 <b>CPU 源码目录</b>，在你自己电脑上跑一遍 xsim，
+          直接拿到「LED 对不对、数码管里的通过条数和毫秒数」。这个网站负责发工具、解日志、存成绩——仿真本身留在本机。
+        </p>
+        <div class="hero-actions">
+          <a class="btn btn-primary" href="assets/rvbench-tool-v1.0.0.zip" download>
+            <span>下载跑分器 v1.0.0</span>
+          </a>
+          <a class="btn btn-ghost" href="analyze.html">打开日志解析器 →</a>
+        </div>
+        <div class="meta-row">
+          <span>实测样本 <b>25</b> 次</span>
+          <span>参考基线 <b>615 ms</b></span>
+          <span>指令题库 <b>37</b> 条</span>
+          <span>发行包 <b>21 KB</b></span>
+        </div>
+      </div>
+
+      <div class="terminal" aria-hidden="true">
+        <div class="terminal-bar">
+          <span class="dot r"></span><span class="dot y"></span><span class="dot g"></span>
+          <span class="title">powershell — 跑分.bat</span>
+        </div>
+        <div class="terminal-body">
+          <span class="ln dim">> 跑分.bat</span>
+          <span class="ln cy">== 编译 ==</span>
+          <span class="ln cy">== 细化 ==</span>
+          <span class="ln cy">== 仿真 ==</span>
+          <span class="ln">   频率 = 50 MHz, 拍数上限 = 50,000,000</span>
+          <div class="progress">
+            <span class="ln dm">[</span>
+            <span class="box"><i></i></span>
+            <span class="ln dm">]</span>
+            <span class="ln gr">61%</span>
+          </div>
+          <span class="ln dm">   30,760,587 / 50,000,000 拍   已用 10:12</span>
+          <span class="ln gr">*** DONE  led=01221c08  seg=37000615  cycles=30760587</span>
+          <span class="ln am">   通过条数 37  ·  用时 615 ms  ·  50 MHz</span>
+          <div class="pass-strip" id="passStrip"></div>
+          <div class="strip-label"><span>37 / 37 条指令测试</span><span>50 MHz · 615 ms</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= 定位 ================= -->
+  <section class="sec">
+    <div class="wrap">
+      <div class="sec-head">
+        <p class="kicker"><span class="n">01</span>本站定位</p>
+        <h2>仿真跑在本地，网站只做三件事</h2>
+        <p>
+          Vivado 仿真器没法托管在 Vercel 上——这不是偷懒，是三条硬约束决定的。所以整套系统的分工是：
+          <b>本站 = 分发层 + 解析层 + 存档层</b>，真正的评测发生在装了 Vivado 的那台 Windows 机器上。
+        </p>
+      </div>
+
+      <div class="grid g3">
+        <div class="card amber">
+          <span class="ico">硬约束</span>
+          <h3>为什么不能在线仿真</h3>
+          <p>
+            <b>License</b>：<code>xelab</code> 会校验 <code>xc7k325tffg900-2</code>，属本机授权；
+            <b>时长</b>：单次 3000 万拍要跑 6–11 分钟，远超 Serverless 函数上限；
+            <b>环境</b>：需要常驻 <code>xsim</code> 进程和数百 MB 临时目录，函数实例只读且随时回收。
+          </p>
+        </div>
+        <div class="card">
+          <span class="ico">本站</span>
+          <h3>Vercel 上的这一层</h3>
+          <p>
+            发行包下载（带 SHA-256 校验）、完整使用手册、浏览器里的日志解析器、实测成绩归档。
+            纯静态托管，没有后端、没有数据库、不收集任何上传文件——日志只在你的浏览器里算。
+          </p>
+        </div>
+        <div class="card violet">
+          <span class="ico">本机</span>
+          <h3>你电脑上的这一层</h3>
+          <p>
+            解压即用的 <code>跑分.bat</code>：三个对话框选 COE 与源码目录，剩下编译、细化、仿真、出分、
+            写 <code>results\summary.csv</code> 全自动。跑完把日志拖回解析页即可出成绩单。
+          </p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= 流程 ================= -->
+  <section class="sec">
+    <div class="wrap">
+      <div class="sec-head">
+        <p class="kicker"><span class="n">02</span>四步走完</p>
+        <h2>从下载到出分，全程十分钟准备</h2>
+      </div>
+
+      <div class="steps">
+        <div class="step">
+          <div>
+            <h3>下载并解压发行包</h3>
+            <p>解压到任意纯英文路径（中文路径会让 Vivado 的命令行参数出问题）。包里已含官方外壳 9 个 <code>.sv</code>、测试台、COE 转换脚本，不用装 Python。</p>
+          </div>
+        </div>
+        <div class="step">
+          <div>
+            <h3>确认 Vivado 路径</h3>
+            <p>默认找 <code>D:\vivado\Vivado\2023.2\bin</code>，不在就改 <code>config.ini</code> 的 <code>VIVADO_BIN</code>，留空会自动扫 C/D/E/F 盘。</p>
+          </div>
+        </div>
+        <div class="step">
+          <div>
+            <h3>双击 <code>跑分.bat</code>，选三样东西</h3>
+            <p>irom.coe → dram.coe → CPU 源码文件夹（<b>整个文件夹</b>，顶层模块名必须是 <code>myCPU</code>）。频率默认 50 MHz，直接回车。</p>
+          </div>
+        </div>
+        <div class="step">
+          <div>
+            <h3>把日志拖进解析页</h3>
+            <p>仿真结束会在 <code>results\</code> 留下 <code>run_*.log</code> 和 <code>summary.csv</code>。拖进 <a href="analyze.html">日志解析</a> 就能看到 LED 判据、BCD 解码出的通过条数与毫秒、以及周期数与毫秒的一致性校验。</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= 下载 ================= -->
+  <section class="sec" id="download">
+    <div class="wrap">
+      <div class="dl-panel">
+        <div>
+          <p class="kicker" style="margin-bottom:10px"><span class="n">03</span>发行包</p>
+          <h3>rvbench-tool-v1.0.0.zip</h3>
+          <p>
+            集创赛官方外壳 + 测试台 + COE→MEM 转换 + 主流程脚本 + 手册。解压后双击 <code>跑分.bat</code> 即可，
+            不需要 Python、不需要开 Vivado 图形界面、不需要板子。
+          </p>
+          <div class="dl-facts">
+            <span>大小 <b>21.2 KB</b></span>
+            <span>文件 <b>19</b> 项</span>
+            <span>平台 <b>Windows 10/11 · Vivado 2023.x</b></span>
+          </div>
+          <div class="sha">SHA-256 723629bef13f3b8f790eb64e73d5d4ead89d5064b5313055ae277c0c85ec95dc</div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:10px">
+          <a class="btn btn-primary" href="assets/rvbench-tool-v1.0.0.zip" download>立即下载</a>
+          <a class="btn btn-ghost btn-sm" href="docs.html#install" style="justify-content:center">安装步骤 →</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= 基线数据 ================= -->
+  <section class="sec">
+    <div class="wrap">
+      <div class="sec-head">
+        <p class="kicker"><span class="n">04</span>本机实测基线</p>
+        <h2>同一套 COE，三种实现、六个频点</h2>
+        <p>
+          下表全部来自本机 <code>results\summary.csv</code> 的真实记录。注意毫秒数是<b>程序自己用 50 MHz 计数器测的</b>，
+          所以只有同频率下的毫秒可以直接比较；跨频率比较要看周期数。
+        </p>
+      </div>
+
+      <div class="card" style="padding:26px 28px">
+        <div class="bars">
+          <div class="bar-row">
+            <div class="lbl">5 级无预测 · 50 MHz<small>47,045,887 拍</small></div>
+            <div class="bar-track"><div class="bar-fill" style="width:100%"></div></div>
+            <div class="val">940 ms</div>
+          </div>
+          <div class="bar-row">
+            <div class="lbl">5 级流水 · 50 MHz<small>35,955,775 拍</small></div>
+            <div class="bar-track"><div class="bar-fill" style="width:76.5%"></div></div>
+            <div class="val">719 ms</div>
+          </div>
+          <div class="bar-row">
+            <div class="lbl">单周期参考 · 50 MHz<small>30,760,587 拍</small></div>
+            <div class="bar-track"><div class="bar-fill best" style="width:65.4%"></div></div>
+            <div class="val">615 ms</div>
+          </div>
+          <div class="bar-row">
+            <div class="lbl">5 级流水 · 250 MHz<small>35,955,675 拍</small></div>
+            <div class="bar-track"><div class="bar-fill" style="width:15.2%"></div></div>
+            <div class="val">143 ms</div>
+          </div>
+        </div>
+        <p class="note">
+          条形按毫秒等比缩放。单周期参考以 615 ms 与官方样例完全一致，是当前唯一被交叉验证过的锚点；
+          250 MHz 那 143 ms 来自同一份 5 级流水源码，只是申报频率不同。
+        </p>
+      </div>
+
+      <div class="table-wrap" style="margin-top:22px">
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>实现</th><th class="num">频率</th><th class="num">周期数</th>
+                <th class="num">LED</th><th class="num">数码管</th><th class="num">通过</th><th class="num">用时</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>单周期（官方参考）<span class="sub">imports\new · 14 个文件</span></td>
+                <td class="num">50</td><td class="num">30,760,587</td>
+                <td class="num">0x01221C08</td><td class="num">0x37000615</td><td class="num">37</td>
+                <td class="num" style="color:var(--green)">615 ms</td>
+              </tr>
+              <tr>
+                <td>单周期 · 100 MHz<span class="sub">同一份源码，只改申报频率</span></td>
+                <td class="num">100</td><td class="num">30,760,551</td>
+                <td class="num">0x01221C08</td><td class="num">0x37000307</td><td class="num">37</td>
+                <td class="num">307 ms</td>
+              </tr>
+              <tr>
+                <td>5 级流水<span class="sub">cpu_5stage</span></td>
+                <td class="num">50</td><td class="num">35,955,775</td>
+                <td class="num">0x01221C08</td><td class="num">0x37000719</td><td class="num">37</td>
+                <td class="num">719 ms</td>
+              </tr>
+              <tr>
+                <td>5 级流水 · 100 MHz<span class="sub">cpu_5stage</span></td>
+                <td class="num">100</td><td class="num">35,955,737</td>
+                <td class="num">0x01221C08</td><td class="num">0x37000359</td><td class="num">37</td>
+                <td class="num">359 ms</td>
+              </tr>
+              <tr>
+                <td>5 级流水 · 250 MHz<span class="sub">cpu_5stage</span></td>
+                <td class="num">250</td><td class="num">35,955,675</td>
+                <td class="num">0x01221C08</td><td class="num">0x37000143</td><td class="num">37</td>
+                <td class="num">143 ms</td>
+              </tr>
+              <tr>
+                <td>5 级无预测<span class="sub">cpu_5stage_nopred</span></td>
+                <td class="num">50</td><td class="num">47,045,887</td>
+                <td class="num">0x01221C08</td><td class="num">0x37000940</td><td class="num">37</td>
+                <td class="num">940 ms</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= 指标 ================= -->
+  <section class="sec">
+    <div class="wrap">
+      <div class="sec-head">
+        <p class="kicker"><span class="n">05</span>怎么看结果</p>
+        <h2>五个字段，一条判据</h2>
+        <p>判据只有一条：<b>LED 非 0 且数码管左 2 位读出 37</b>。数码管的毫秒不要手动换算，它已经是 CPU 程序自己算好的值。</p>
+      </div>
+
+      <div class="table-wrap">
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr><th style="width:150px">字段</th><th>含义</th><th style="width:280px">怎么判</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><b>状态</b></td><td><code>DONE</code> = CPU 输出了稳定结果；<code>TIMEOUT</code> = 撞到拍数上限</td><td>超时先缩小 <code>MAX_CYC</code> 复跑，区分跑飞与程序过长</td></tr>
+              <tr><td><b>周期数</b></td><td>从复位到结果稳定经历的时钟拍数</td><td>同源码跨频率应基本不变（±几十拍来自采样时机）</td></tr>
+              <tr><td><b>LED</b></td><td>外壳 32 位 LED 寄存器，值由测试程序决定</td><td>参考实现是 <code>0x01221C08</code>，<b>非 0 即跑通</b></td></tr>
+              <tr><td><b>数码管</b></td><td>8 位十六进制 BCD：左 2 位通过条数，右 6 位毫秒</td><td><code>0x37000615</code> → 37 条 / 615 ms</td></tr>
+              <tr><td><b>用时</b></td><td>程序用 50 MHz 计数器自测的真实耗时</td><td>应用周期数 ÷ 申报频率复核，偏差应在 1% 内</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="grid g3" style="margin-top:22px">
+        <div class="card">
+          <span class="ico">交叉校验</span>
+          <h3>毫秒能被周期数复算</h3>
+          <p><code>30,760,587 ÷ 50 MHz = 615.2 ms</code>，与数码管里的 615 ms 对得上——说明申报频率和计时基准一致，成绩可信。</p>
+        </div>
+        <div class="card">
+          <span class="ico">速度参考</span>
+          <h3>仿真大约 5–8 万拍/秒</h3>
+          <p>本机实测：3070 万拍约 10 分钟，4700 万拍约 10 分钟出头。整体仿真耗时与 CPU 快慢无关，只和拍数、机器有关。</p>
+        </div>
+        <div class="card">
+          <span class="ico">常见坑</span>
+          <h3>0% 不动多半是跑飞</h3>
+          <p>第一格进度要等 100 万拍，通常 1–2 分钟。超过 5 分钟还是 0% 或进度停在某个 PC 不动，就把 <code>MAX_CYC</code> 调到 200 万先定位。</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= CTA ================= -->
+  <section class="sec">
+    <div class="wrap">
+      <div class="grid g2" style="gap:22px">
+        <div class="card" style="padding:28px">
+          <p class="kicker" style="margin-bottom:8px">已有日志</p>
+          <h3 style="font-size:22px">拖进来，直接出成绩单</h3>
+          <p style="margin-top:10px">
+            <code>run_*.log</code>、<code>summary.csv</code>，或者直接把控制台的「CPU 跑分结果」整段粘贴进去。
+            全部在浏览器本地计算，文件不会上传到任何服务器。
+          </p>
+          <a class="btn btn-primary btn-sm" style="margin-top:18px" href="analyze.html">打开解析器 →</a>
+        </div>
+        <div class="card" style="padding:28px">
+          <p class="kicker" style="margin-bottom:8px">想要真·在线评测</p>
+          <h3 style="font-size:22px">那需要一台真机器</h3>
+          <p style="margin-top:10px">
+            VPS 上装 Vivado + 任务队列（或者用 Verilator 编到 WASM 在浏览器跑，代价是放弃原语与时序）。
+            这条路怎么走、要多少机器，写在手册的最后一节。
+          </p>
+          <a class="btn btn-ghost btn-sm" style="margin-top:18px" href="docs.html#online">看方案对比 →</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer class="site-foot">
+  <div class="wrap">
+    <span>RVBench · 基于竞业达数字孪生外壳的 RISC-V CPU 自动评测系统</span>
+    <span>静态托管于 Vercel · 仿真依赖本机 Vivado 2023.x · <a href="docs.html">使用手册</a></span>
+  </div>
+</footer>
+
+<script>
+  // 首页 37 格通过条：逐格点亮，作为「37/37」的视觉化
+  (function () {
+    var strip = document.getElementById('passStrip');
+    if (!strip) return;
+    for (var i = 0; i < 37; i++) {
+      var cell = document.createElement('i');
+      strip.appendChild(cell);
+      (function (cell, i) {
+        setTimeout(function () { cell.classList.add('on'); }, 260 + i * 34);
+      })(cell, i);
+    }
+  })();
+</script>
+</body>
+</html>

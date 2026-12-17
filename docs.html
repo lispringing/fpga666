@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>使用手册 · RVBench</title>
+<meta name="description" content="RVBench 跑分器完整手册：前置条件、目录结构、三步操作、输出解读、常见问题，以及部署到 Vercel 的步骤。">
+<meta name="theme-color" content="#06080c">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/style.css?v=1.0.0">
+</head>
+<body>
+
+<header class="site-head">
+  <div class="wrap">
+    <a class="brand" href="index.html">
+      <svg viewBox="0 0 32 32" fill="none" aria-hidden="true">
+        <rect x="9" y="9" width="14" height="14" rx="3" stroke="#35d6f5" stroke-width="1.7"/>
+        <rect x="13.5" y="13.5" width="5" height="5" rx="1" fill="#35d6f5" fill-opacity=".55"/>
+        <path d="M13 9V4.5M19 9V4.5M13 27.5V23M19 27.5V23M9 13H4.5M9 19H4.5M27.5 13H23M27.5 19H23" stroke="#35d6f5" stroke-width="1.4" stroke-linecap="round" opacity=".7"/>
+      </svg>
+      <span>RVBench<small>RISC-V CPU 评测台</small></span>
+    </a>
+    <nav class="nav">
+      <a href="index.html">总览</a>
+      <a href="docs.html" class="is-active">使用手册</a>
+      <a href="analyze.html">日志解析</a>
+      <a href="board.html">实测记录</a>
+    </nav>
+    <a class="head-cta" href="assets/rvbench-tool-v1.0.0.zip" download><i>↓</i>v1.0.0</a>
+  </div>
+</header>
+
+<main>
+  <section class="hero" style="padding-bottom:0">
+    <div class="wrap">
+      <p class="kicker"><span class="n">02</span>使用手册</p>
+      <h1 style="font-size:clamp(28px,3.6vw,42px)">从解压到出分</h1>
+      <p class="lede">照着做就能跑通。所有命令都在 Windows 上执行，PowerShell 5.1 也能用。</p>
+    </div>
+  </section>
+
+  <section class="sec" style="border-top:0;padding-top:36px">
+    <div class="wrap doc-grid">
+
+      <aside class="toc">
+        <div>目录</div>
+        <a href="#install">1 · 前置条件</a>
+        <a href="#layout">2 · 目录结构</a>
+        <a href="#run">3 · 三步跑分</a>
+        <a href="#cli">4 · 命令行用法</a>
+        <a href="#output">5 · 输出解读</a>
+        <a href="#verify">6 · 复现锚点</a>
+        <a href="#faq">7 · 常见问题</a>
+        <a href="#deploy">8 · 部署到 Vercel</a>
+        <a href="#online">9 · 在线评测方案</a>
+      </aside>
+
+      <div class="doc">
+
+        <h2 id="install">1 · 前置条件</h2>
+        <div class="table-wrap">
+          <div class="table-scroll">
+            <table>
+              <thead><tr><th style="width:130px">需要</th><th>说明</th></tr></thead>
+              <tbody>
+                <tr><td><b>Windows</b></td><td>64 位，Win10 / Win11 均可</td></tr>
+                <tr><td><b>Vivado</b></td><td>2023.x 即可，只用自带的 <code>xvlog</code> / <code>xelab</code> / <code>xsim</code>，<b>不需要打开图形界面</b></td></tr>
+                <tr><td><b>License</b></td><td>需要 <code>xc7k325tffg900-2</code> 的 license。仿真本身不综合，但 <code>xelab</code> 细化时会检查</td></tr>
+                <tr><td><b>磁盘</b></td><td>约 1 GB（仿真数据 + 波形 + 临时工作目录）</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <p class="muted">不需要 Python、Visual Studio、ModelSim，也不需要开发板。</p>
+
+        <h3>路径要求</h3>
+        <ul>
+          <li>解压路径尽量<b>纯英文、无空格</b>。脚本会把编译工作区放到系统临时目录，但包本身在中文路径下仍可能踩到 Vivado 命令行编码问题。</li>
+          <li>Vivado 不在默认位置时，改 <code>config.ini</code> 的 <code>VIVADO_BIN</code>；留空则自动扫描 C/D/E/F 盘的 <code>Xilinx</code> / <code>vivado</code> / <code>Vivado</code> 目录。</li>
+        </ul>
+
+        <h2 id="layout">2 · 目录结构</h2>
+<pre><span class="c"># 解压后的样子</span>
+RVBench\
+├─ 跑分.bat            <span class="c">← 双击这个</span>
+├─ run.bat             <span class="c">← 备用入口，内容相同</span>
+├─ config.ini          <span class="c">← 频率、拍数上限、Vivado 路径</span>
+├─ 说明.md             <span class="c">← 离线版说明</span>
+├─ shell\              <span class="c">← 官方外壳 9 个 .sv + board.xdc，不要改</span>
+├─ sim\                <span class="c">← tb_top.sv + mem_models.sv</span>
+├─ tools\              <span class="c">← run.ps1 主流程、coe2mem.ps1 转换</span>
+└─ results\            <span class="c">← 每次跑完的日志 + summary.csv</span></pre>
+        <p>换 CPU 只换源码目录，<code>shell\</code> 与 <code>sim\</code> 不要动——判据和显示器映射都在里面。</p>
+
+        <h2 id="run">3 · 三步跑分</h2>
+        <ol>
+          <li>双击 <code>跑分.bat</code>。</li>
+          <li>依次选：<b>irom.coe</b> → <b>dram.coe</b> → <b>CPU 源码文件夹</b>（是整个文件夹，不是单个文件）。</li>
+          <li>频率输入框默认 50，直接回车。</li>
+        </ol>
+        <p>关于 CPU 源码目录：</p>
+        <ul>
+          <li>顶层模块名必须是 <code>myCPU</code>，文件可以是 <code>.v</code> 或 <code>.sv</code>；</li>
+          <li>可以有子目录，脚本会递归收集；</li>
+          <li><code>tb_xxx.sv</code> / <code>xxx_tb.sv</code> 会被自动跳过；</li>
+          <li>少一个子模块就会 <code>module not found</code>，所以不要只放顶层文件。</li>
+        </ul>
+
+        <h2 id="cli">4 · 命令行用法</h2>
+        <p>不想点对话框时，直接带参数调用——便于批处理或接进别的脚本：</p>
+<pre>powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\run.ps1 `
+  -Irom .\irom.coe -Dram .\dram.coe -CpuDir .\mycpu -Mhz 50 -MaxCycles 50000000</pre>
+        <div class="table-wrap">
+          <div class="table-scroll">
+            <table>
+              <thead><tr><th style="width:150px">参数</th><th>作用</th></tr></thead>
+              <tbody>
+                <tr><td><code>-Irom</code> / <code>-Dram</code></td><td>COE 文件路径</td></tr>
+                <tr><td><code>-CpuDir</code></td><td>CPU 源码目录</td></tr>
+                <tr><td><code>-Mhz</code></td><td>申报频率，默认读 <code>config.ini</code> 的 <code>CLK_MHZ</code></td></tr>
+                <tr><td><code>-MaxCycles</code></td><td>拍数上限，默认 5000 万；调试时先调小</td></tr>
+                <tr><td><code>-Quick</code></td><td>只跑 2 万拍，验证编译链是否通</td></tr>
+                <tr><td><code>-NoGui</code></td><td>完全无对话框，缺参数直接报错</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <h2 id="output">5 · 输出解读</h2>
+<pre>============================================================
+ CPU 跑分结果
+============================================================
+ 状态      : 正常结束（CPU 输出了结果）
+ 周期数    : 30,760,587
+ LED       : 0x01221C08
+ 数码管    : 0x37000615
+ 通过条数  : 37
+ 用时      : 615 ms  =  0.615 秒
+ 仿真频率  : 50 MHz
+ 仿真耗时  : 640.7 秒（电脑时间）
+============================================================</pre>
+        <div class="table-wrap">
+          <div class="table-scroll">
+            <table>
+              <thead><tr><th style="width:120px">字段</th><th>含义</th></tr></thead>
+              <tbody>
+                <tr><td><b>状态</b></td><td><code>正常结束</code> = CPU 跑完并写了结果；<code>超时</code> = 到拍数上限还没结束</td></tr>
+                <tr><td><b>周期数</b></td><td>复位到结果稳定之间经历的时钟拍数</td></tr>
+                <tr><td><b>LED</b></td><td>外壳 32 位 LED 值。<b>非 0 表示跑通</b>，具体值由程序决定</td></tr>
+                <tr><td><b>数码管</b></td><td>8 位十六进制 BCD：左 2 位 = 通过条数，右 6 位 = 毫秒</td></tr>
+                <tr><td><b>通过条数</b></td><td>从数码管左 2 位解出，37 表示指令测试全过</td></tr>
+                <tr><td><b>用时</b></td><td>程序自己读 <code>0x8020_0050</code> 的 50 MHz 计数器算出来的，跑分器只负责抄，不参与换算</td></tr>
+                <tr><td><b>仿真耗时</b></td><td>电脑实际跑了多久，和 CPU 性能无关</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <p class="note">
+          因为毫秒是「按申报频率自测」的，所以只有同频率的毫秒可以横向比较；跨频率请比周期数。
+          想要和板子一致的成绩，就用默认的 50 MHz。
+        </p>
+
+        <h2 id="verify">6 · 复现锚点</h2>
+        <p>用集创赛工程自带的官方单周期参考 CPU + 工程 IP 引用的 COE 跑出来：</p>
+        <div class="table-wrap">
+          <div class="table-scroll">
+            <table>
+              <thead>
+                <tr><th>频率</th><th class="num">拍数上限</th><th>结果</th><th class="num">周期数</th><th class="num">LED</th><th class="num">数码管</th></tr>
+              </thead>
+              <tbody>
+                <tr><td>100 MHz</td><td class="num">7,000 万</td><td>正常结束</td><td class="num">30,760,551</td><td class="num">0x01221C08</td><td class="num">0x37000307 → 37 条 / 307 ms</td></tr>
+                <tr><td><b>50 MHz</b></td><td class="num">7,000 万</td><td>正常结束</td><td class="num">30,760,587</td><td class="num">0x01221C08</td><td class="num">0x37000615 → 37 条 / 615 ms</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <p>615 ms 与官方样例完全一致，307 × 2 ≈ 615，说明「程序自己用 50 MHz 计数器测时间」的逻辑是对的。仿真速率实测约 5–8 万拍/秒，3070 万拍大约 6–11 分钟。</p>
+
+        <h2 id="faq">7 · 常见问题</h2>
+        <details class="faq">
+          <summary>双击后一闪就没了</summary>
+          <p><code>跑分.bat</code> 结尾有 <code>pause</code>，正常不会闪。若闪了，多半是 bat 被改成了 LF 换行——必须是 CRLF，用记事本另存为即可。</p>
+        </details>
+        <details class="faq">
+          <summary>报 The command line is too long</summary>
+          <p>已修复：源码路径改为写进 <code>filelist.f</code> 再用 <code>-f</code> 引用。若复现，检查 <code>tools\run.ps1</code> 里是否被改回直接用 <code>@allSrc</code> 铺开。</p>
+        </details>
+        <details class="faq">
+          <summary>报 module not found / myCPU not found</summary>
+          <p>CPU 目录没选全（缺子模块），或顶层模块名不是 <code>myCPU</code>。</p>
+        </details>
+        <details class="faq">
+          <summary>一直显示 0%</summary>
+          <p>仿真刚开始还没到 100 万拍，等 1–2 分钟出第一格。超过 5 分钟仍为 0%，基本可以判定取指就偏了。</p>
+        </details>
+        <details class="faq">
+          <summary>跑很久还是 0%，或者直接超时</summary>
+          <p>把 <code>config.ini</code> 的 <code>MAX_CYC</code> 调到 2000000 先快速判断是不是跑飞；确认能跑到结束再调回 5000 万。</p>
+        </details>
+        <details class="faq">
+          <summary>ps1 报 Unexpected token 之类的乱码错误</summary>
+          <p><code>run.ps1</code> 必须是 <b>UTF-8 with BOM</b>。用记事本「另存为 → UTF-8 带 BOM」即可。</p>
+        </details>
+        <details class="faq">
+          <summary>能改频率吗？会影响仿真结果吗？</summary>
+          <p>能，<code>config.ini</code> 的 <code>CLK_MHZ</code> 或运行时输入。改频率会改变仿真时钟周期，也会改变毫秒口径；周期数基本不变。</p>
+        </details>
+        <details class="faq">
+          <summary>能用于别的大学生比赛吗？</summary>
+          <p>外壳和判据是集创赛的。换比赛要换 <code>shell\</code> 和 <code>sim\tb_top.sv</code>（判据、显示器映射都不一样）。本工具与「LED == 0x078b7323」的 RISC-V 赛题不是同一套：顶层端口 9 个 vs 10 个、DRAM 组合读 vs 2 拍。</p>
+        </details>
+
+        <h2 id="deploy">8 · 部署到 Vercel</h2>
+        <p>这个站是纯静态文件（无构建步骤、无服务端依赖），两种部署方式都行。</p>
+        <h3>方式一：CLI</h3>
+<pre><span class="c"># 需要 Node 18+，一次安装，之后全局可用</span>
+npm i -g vercel
+
+<span class="c"># 在 web 目录里执行</span>
+cd web
+vercel            <span class="c"># 生成预览地址</span>
+vercel --prod     <span class="c"># 发布到生产域名</span></pre>
+        <h3>方式二：连 Git 仓库</h3>
+        <ul>
+          <li>把 <code>web\</code> 整个目录推到 GitHub；</li>
+          <li>Vercel → Add New Project → 选仓库；</li>
+          <li><b>Framework Preset</b> 选 <code>Other</code>，<b>Build Command</b> 与 <b>Output Directory</b> 都留空；</li>
+          <li>若仓库根目录就是项目根目录，<b>Root Directory</b> 填 <code>web</code>。</li>
+        </ul>
+        <p>自定义域名在 Project → Settings → Domains 里加，A/CNAME 按提示配即可。</p>
+        <p class="note warn">
+          更新发行包时请<b>改文件名里的版本号</b>（如 <code>v1.0.1.zip</code>）。<code>vercel.json</code> 给 <code>/assets/*</code> 设了
+          <code>immutable</code> 长缓存，同名文件更新后用户可能仍拿到旧包。
+        </p>
+
+        <h2 id="online">9 · 想要真正的在线评测</h2>
+        <p>如果目标是「网页上传源码 → 服务器跑仿真 → 返回成绩」，Vercel 这条路走不通，原因和可选方案如下：</p>
+        <div class="table-wrap">
+          <div class="table-scroll">
+            <table>
+              <thead><tr><th style="width:190px">方案</th><th>可行性</th><th>代价</th></tr></thead>
+              <tbody>
+                <tr>
+                  <td>Vercel Serverless 跑 Vivado</td>
+                  <td><span class="badge fail">不可行</span></td>
+                  <td>xelab 要 <code>xc7k325t</code> license；单次 6–11 分钟超出函数时长；运行时文件系统只读且无常驻进程</td>
+                </tr>
+                <tr>
+                  <td>VPS / 自建 runner + 任务队列</td>
+                  <td><span class="badge pass">可行</span></td>
+                  <td>一台能装 Vivado 的机器（Windows 或带 license 的 Linux）；前端提交 → 队列 → 任务机调 <code>run.ps1 -NoGui</code> → 回传 JSON</td>
+                </tr>
+                <tr>
+                  <td>Verilator 编译成 WASM，在浏览器跑</td>
+                  <td><span class="badge fail">可行但要改工程</span></td>
+                  <td>不用 license、速度比 xsim 快一个数量级；但要替换 Xilinx 原语、放弃部分时序语义，工程量最大</td>
+                </tr>
+                <tr>
+                  <td>现在这套：本机跑 + 网站解析</td>
+                  <td><span class="badge pass">已实现</span></td>
+                  <td>零服务器成本；缺点是不能阻止参赛者改判据，只适合自测和内部对标</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <p class="note">
+          要做在线榜单的最小改动：前端解析出的 JSON → POST 到 Supabase / Vercel KV，
+          列表页拉回来排序。判据校验放在服务端再算一遍，别信客户端上报的通过条数。
+        </p>
+
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="site-foot">
+  <div class="wrap">
+    <span>RVBench · 基于竞业达数字孪生外壳的 RISC-V CPU 自动评测系统</span>
+    <span>v1.0.0 · <a href="analyze.html">日志解析</a> · <a href="board.html">实测记录</a></span>
+  </div>
+</footer>
+
+</body>
+</html>
